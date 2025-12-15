@@ -8,24 +8,28 @@
     <name>Harper</name>
 
     <!-- A displayed Vendor name or Organization ID displayed on the Plugins Page. -->
-    <vendor url="https://www.yourcompany.com">YourCompany</vendor>
+    <vendor url="https://cheng.im">HUANG Cheng</vendor>
 
     <!-- Description of the plugin displayed on the Plugin Page and IDE Plugin Manager.
          Guidelines: https://plugins.jetbrains.com/docs/marketplace/best-practices-for-listing.html#plugin-description -->
     <description><![CDATA[
-        Enter short description for your plugin here.<br>
-        <em>most HTML tags may be used</em>
+Harper is an IDE plugin that integrates the Harper Language Server Protocol (LSP) support into JetBrains IDEs.
     ]]></description>
 
     <!-- Product and plugin compatibility requirements.
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html -->
     <depends>com.intellij.modules.lsp</depends>
 
-    <resource-bundle>messages.MyMessageBundle</resource-bundle>
-    <!-- Extensions defined by the plugin.
-         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html -->
+<!--    <resource-bundle>messages.MyMessageBundle</resource-bundle>-->
+<!--    &lt;!&ndash; Extensions defined by the plugin.-->
+<!--         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html &ndash;&gt;-->
+<!--    <extensions defaultExtensionNs="com.intellij">-->
+<!--        <toolWindow id="MyToolWindow" factoryClass="im.cheng.harper.MyToolWindowFactory"-->
+<!--                    icon="AllIcons.Toolwindows.ToolWindowPalette"/>-->
+<!--    </extensions>-->
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="MyToolWindow" factoryClass="im.cheng.harper.MyToolWindowFactory"
-                    icon="AllIcons.Toolwindows.ToolWindowPalette"/>
+        <platform.lsp.serverSupportProvider implementation="im.cheng.harper.HarperLspServerSupportProvider"/>
+        <notificationGroup id="Harper"
+                           displayType="BALLOON"/>
     </extensions>
 </idea-plugin>

@@ -21,8 +21,8 @@ dependencies {
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
 
         // Add plugin dependencies for compilation here:
-
-
+        implementation("net.harawata:appdirs:1.4.0")
+        implementation("org.apache.commons:commons-compress:1.27.1")
     }
 }
 
