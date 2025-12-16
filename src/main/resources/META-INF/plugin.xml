@@ -20,15 +20,15 @@ Harper is an IDE plugin that integrates the Harper Language Server Protocol (LSP
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html -->
     <depends>com.intellij.modules.lsp</depends>
 
-<!--    <resource-bundle>messages.MyMessageBundle</resource-bundle>-->
-<!--    &lt;!&ndash; Extensions defined by the plugin.-->
-<!--         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html &ndash;&gt;-->
-<!--    <extensions defaultExtensionNs="com.intellij">-->
-<!--        <toolWindow id="MyToolWindow" factoryClass="im.cheng.harper.MyToolWindowFactory"-->
-<!--                    icon="AllIcons.Toolwindows.ToolWindowPalette"/>-->
-<!--    </extensions>-->
+    <!--    <resource-bundle>messages.MyMessageBundle</resource-bundle>-->
+    <!--    &lt;!&ndash; Extensions defined by the plugin.-->
+    <!--         Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html &ndash;&gt;-->
+    <!--    <extensions defaultExtensionNs="com.intellij">-->
+    <!--        <toolWindow id="MyToolWindow" factoryClass="im.cheng.harper.MyToolWindowFactory"-->
+    <!--                    icon="AllIcons.Toolwindows.ToolWindowPalette"/>-->
+    <!--    </extensions>-->
     <extensions defaultExtensionNs="com.intellij">
-        <platform.lsp.serverSupportProvider implementation="im.cheng.harper.HarperLspServerSupportProvider"/>
+        <platform.lsp.serverSupportProvider implementation="im.cheng.harper.lsp.HarperLspServerSupportProvider"/>
         <notificationGroup id="Harper"
                            displayType="BALLOON"/>
     </extensions>

@@ -1,4 +1,4 @@
-package im.cheng.harper
+package im.cheng.harper.lsp
 
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
@@ -8,16 +8,27 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import java.io.BufferedInputStream
+import java.io.InputStream
 import java.net.URI
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
 
 private val LOG = logger<LanguageServerDownloader>()
 
 class LanguageServerDownloader {
+    companion object {
+        // Per-target-path locks to avoid concurrent replacements within the same JVM
+        private val pathLocks = ConcurrentHashMap<String, ReentrantLock>()
+    }
+
     suspend fun download(project: Project, uri: URI, path: Path) =
         withBackgroundProgress(project, title = "Harper", cancellable = true) {
             reportSequentialProgress { reporter ->
@@ -66,8 +77,72 @@ class LanguageServerDownloader {
                         LOG.info("Files found in extracted archive: ${allFiles.map { it.toString() }}")
                         val binary = allFiles.firstOrNull { it.fileName.toString() == path.fileName.toString() }
                         if (binary != null) {
-                            Files.move(binary, path, StandardCopyOption.REPLACE_EXISTING)
-                            LOG.info("Moved extracted binary $binary to $path")
+                            // Acquire per-path lock to avoid concurrent replacements within this JVM
+                            val lock = pathLocks.computeIfAbsent(path.toString()) { ReentrantLock() }
+                            lock.withLock {
+                                // Also acquire a cross-process file lock to avoid races between multiple IDEs/JVMs
+                                val lockFile = path.resolveSibling(path.fileName.toString() + ".lock")
+                                Files.createDirectories(lockFile.parent)
+                                FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+                                    .use { channel ->
+                                        val fileLock = channel.lock() // blocks until lock acquired
+                                        try {
+                                            var backup: Path? = null
+                                            try {
+                                                // If a previous binary exists, move it to a timestamped backup before replacing
+                                                if (Files.exists(path)) {
+                                                    backup =
+                                                        path.resolveSibling(path.fileName.toString() + ".backup." + System.currentTimeMillis())
+                                                    try {
+                                                        Files.move(path, backup, StandardCopyOption.ATOMIC_MOVE)
+                                                    } catch (e: Exception) {
+                                                        // Fallback if atomic move not supported
+                                                        Files.move(path, backup, StandardCopyOption.REPLACE_EXISTING)
+                                                    }
+                                                    LOG.info("Backed up existing binary $path to $backup")
+                                                }
+
+                                                // Move the new binary into place. Try atomic move first, fall back to replace.
+                                                try {
+                                                    Files.move(
+                                                        binary,
+                                                        path,
+                                                        StandardCopyOption.ATOMIC_MOVE,
+                                                        StandardCopyOption.REPLACE_EXISTING
+                                                    )
+                                                } catch (e: Exception) {
+                                                    Files.move(binary, path, StandardCopyOption.REPLACE_EXISTING)
+                                                }
+                                                LOG.info("Moved extracted binary $binary to $path")
+
+                                                // If everything went well, delete the backup
+                                                if (backup != null && Files.exists(backup)) {
+                                                    try {
+                                                        Files.deleteIfExists(backup)
+                                                    } catch (_: Exception) {
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                LOG.warn("Failed to replace binary at $path", e)
+                                                // Attempt to restore backup if present
+                                                try {
+                                                    if (backup != null && Files.exists(backup)) {
+                                                        Files.move(backup, path, StandardCopyOption.REPLACE_EXISTING)
+                                                        LOG.info("Restored backup $backup to $path")
+                                                    }
+                                                } catch (restoreEx: Exception) {
+                                                    LOG.warn("Failed to restore backup $backup to $path", restoreEx)
+                                                }
+                                                throw e
+                                            }
+                                        } finally {
+                                            try {
+                                                fileLock.release()
+                                            } catch (_: Exception) {
+                                            }
+                                        }
+                                    }
+                            }
                         } else {
                             LOG.warn("Could not find binary ${path.fileName} in extracted archive. Files found: ${allFiles.map { it.toString() }}")
                         }
@@ -83,20 +158,6 @@ class LanguageServerDownloader {
                         LOG.warn("Failed to set executable permission on $path", e)
                     }
 
-//                    // Try to run the binary with --version or --help to verify it works
-//                    try {
-//                        if (path.toFile().exists() && path.toFile().canExecute()) {
-//                            val process = ProcessBuilder(path.toString(), "--version")
-//                                .redirectErrorStream(true)
-//                                .start()
-//                            val output = process.inputStream.bufferedReader().readText().trim()
-//                            LOG.info("Ran $path --version, output: $output")
-//                        } else {
-//                            LOG.warn("Binary $path does not exist or is not executable after extraction.")
-//                        }
-//                    } catch (e: Exception) {
-//                        LOG.warn("Failed to run $path --version after extraction", e)
-//                    }
 
                     LOG.info("Download and decompression completed successfully")
                 } finally {
@@ -143,7 +204,7 @@ class LanguageServerDownloader {
     }
 
     private fun <T> processArchiveEntries(
-        inputStream: java.io.InputStream,
+        inputStream: InputStream,
         targetPath: Path,
         getNextEntry: () -> T?,
         getEntryName: (T) -> String,

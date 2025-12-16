@@ -1,5 +1,6 @@
-package im.cheng.harper
+package im.cheng.harper.lsp
 
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
@@ -13,7 +14,7 @@ class FileSystem {
     fun createDirectories(path: Path): Path? = Files.createDirectories(path)
 
     private fun isPosix(): Boolean =
-        java.nio.file.FileSystems.getDefault()
+        FileSystems.getDefault()
             .supportedFileAttributeViews()
             .contains("posix")
 

@@ -1,9 +1,10 @@
-package im.cheng.harper
+package im.cheng.harper.lsp
 
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import im.cheng.harper.HarperBundle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import java.net.URI
@@ -26,9 +27,6 @@ class LanguageServerDownloadScheduler(
         private val isDownloading = AtomicBoolean(false)
 
         fun resetDownloadingStatus() = isDownloading.set(false)
-
-        private const val DOWNLOAD_CANCELLED_MSG =
-            "You have cancelled the Harper Language Server download.\n\nDownload won't be re-attempted until the IDE is restarted."
     }
 
     private suspend fun prepAndDownload(project: Project, url: URI, path: Path) {
@@ -42,12 +40,13 @@ class LanguageServerDownloadScheduler(
     fun scheduleDownloadIfRequired(project: Project): DownloadStatus {
         val path = resolver.path()
         val url = resolver.url()
+        val isLatest = resolver.isLanguageServerLatest()
 
         if (isDownloading.get()) {
             return DownloadStatus.DOWNLOADING()
         }
 
-        if (fileSystem.exists(path)) {
+        if (fileSystem.exists(path) && isLatest) {
             return DownloadStatus.DOWNLOADED(path)
         }
 
@@ -57,19 +56,21 @@ class LanguageServerDownloadScheduler(
             runBlocking {
                 try {
                     prepAndDownload(project, url, path)
+
                     lspManager.start(project, HarperLspServerSupportProvider::class.java)
-                    isDownloading.set(false)
+
+                    resetDownloadingStatus()
                 } catch (_: CancellationException) {
                     NotificationGroupManager.getInstance()
                         .getNotificationGroup("Harper")
                         .createNotification(
                             "Harper Language Server",
-                            DOWNLOAD_CANCELLED_MSG,
+                            HarperBundle.message("harper.language.server.download.canceled"),
                             NotificationType.WARNING
                         )
                         .notify(project)
                 } finally {
-                    isDownloading.set(false)
+                    resetDownloadingStatus()
                 }
             }
         }

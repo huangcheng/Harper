@@ -1,4 +1,4 @@
-package im.cheng.harper
+package im.cheng.harper.lsp
 
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspServerManager
