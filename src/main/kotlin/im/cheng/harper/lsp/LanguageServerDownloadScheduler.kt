@@ -64,8 +64,8 @@ class LanguageServerDownloadScheduler(
                     NotificationGroupManager.getInstance()
                         .getNotificationGroup("Harper")
                         .createNotification(
-                            "Harper Language Server",
-                            HarperBundle.message("harper.language.server.download.canceled"),
+                            HarperBundle.message("harper.language.server.notification.title"),
+                            HarperBundle.message("harper.language.server.notification.download.canceled"),
                             NotificationType.WARNING
                         )
                         .notify(project)

@@ -8,7 +8,6 @@ import com.intellij.platform.lsp.api.LspServerManager
 import com.intellij.platform.lsp.api.LspServerSupportProvider
 import com.intellij.platform.lsp.api.lsWidget.LspServerWidgetItem
 import im.cheng.harper.HarperIcons
-import im.cheng.harper.ui.HarperSettingsConfigurable
 
 class HarperLspServerSupportProvider : LspServerSupportProvider {
     override fun fileOpened(
@@ -31,7 +30,7 @@ class HarperLspServerSupportProvider : LspServerSupportProvider {
     }
 
     override fun createLspServerWidgetItem(lspServer: LspServer, currentFile: VirtualFile?): LspServerWidgetItem =
-        LspServerWidgetItem(lspServer, currentFile, HarperIcons.Harper, HarperSettingsConfigurable::class.java)
+        LspServerWidgetItem(lspServer, currentFile, HarperIcons.Harper, null)
 }
 
 fun restartHarperServerAsync(project: Project) {
